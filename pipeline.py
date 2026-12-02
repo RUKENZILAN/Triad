@@ -6,6 +6,12 @@ def cmd_report():
     p = f"reports/{dt.date.today().isocalendar()[0]}-W{dt.date.today().isocalendar()[1]:02d}.md"
     open(p, "w", encoding="utf-8").write(md); print(md); print(f"\n[kaydedildi] {p}")
 
+def cmd_ingest(sources=None, days=1):
+    result = ingest.run(sources, days)
+    if not result["complete"]:
+        sys.exit(1)
+    return result
+
 def cmd_spec(theme_key, targets=None, force=False):
     c = db.conn(); researcher.tag_new(c)
     t = next((x for x in researcher.score(c) if x["theme_key"] == theme_key), None)
@@ -28,6 +34,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("cmd", choices=["ingest", "report", "spec"])
     ap.add_argument("--theme"); ap.add_argument("--publish", nargs="+", choices=["notion", "linear"]); ap.add_argument("--force", action="store_true"); ap.add_argument("--sources", nargs="*"); ap.add_argument("--days", type=int, default=1)
     a = ap.parse_args()
-    if a.cmd == "ingest": ingest.run(a.sources, a.days)
+    if a.cmd == "ingest": cmd_ingest(a.sources, a.days)
     elif a.cmd == "report": cmd_report()
     else: cmd_spec(a.theme or sys.exit("--theme gerekli (insan onay kapısı)"), a.publish, a.force)

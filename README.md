@@ -51,7 +51,7 @@
 - Reviewer geçti/kaldı kararı koddadır (blocker/major yoksa geçer). LLM'in "verdict"i dikkate alınmaz.
 - Revizyon üst sınırı MAX_REVISIONS=3; dolarsa PRD "İNSAN İNCELEMESİ GEREKLİ" etiketiyle çıkar, sonsuz döngü yok.
 - Halüsine ID/theme_key reddedilir; JSON parse hatasında yeniden deneme.
-- Her kaynak izole: biri çökerse diğerleri devam eder.
+- Dış API istekleri sınırlı sayıda yeniden denenir; başarısız bir kaynağın kayıtları geri alınır ve diğer kaynaklar devam eder.
 
 ## Ayar noktaları: config.py (segment ağırlıkları, pencere, batch, revizyon limiti)
 
@@ -87,10 +87,25 @@ does not alter the database schema or historical rows: legacy domain-based
 keys and new canonical IDs may temporarily be counted separately. Any future
 backfill requires a separate migration procedure.
 
+Ingested record identity is the normalized pair `(source, ext_id)`: source
+names are trimmed and lowercased, and non-empty string or integer IDs are
+stored as trimmed strings. Missing, blank, or malformed identifiers are
+quarantined and reported; ingestion does not invent an ID from text, email, or
+timestamps. Records with the same ID from different source systems remain
+distinct. Sample JSONL records use this same validation and deduplication path.
+Account identity fields in sample data are only hints: `account_id`, source
+external IDs, and email addresses resolve only when they match the validated
+registry; supplied `account_key`, segment, ARR, or `email_domain` values are
+not trusted. Records with no approved account mapping keep `account_key=None`.
+Ingestion timestamps must be valid ISO-8601 values (naive values are treated
+as UTC); malformed timestamps are quarantined and reported rather than silently
+discarded.
+
 ## V2 changes
 - Prioritization separates feedback volume from account exposure. When `account_key` exists, ARR is counted once per account per theme, using the highest observed ARR for that account/theme.
 - When no stable account identifier exists, the scorer uses a maximum observed exposure proxy instead of summing repeated tickets. This avoids multiplying ARR by ticket count but may undercount multiple distinct unidentified customers.
 - New ingested rows use the canonical `account_id` from the account registry as their `account_key`; existing domain-based keys remain unchanged.
 - The reviewer now applies deterministic checks for required sections, Given/When/Then acceptance criteria, measurable/testable outcomes, and success metric baselines/targets. LLM findings remain supplementary.
 - Run tests with `python -m unittest discover -s tests -v`.
+- GitHub Actions also checks Python syntax, imports, the full test suite, whitespace, and conflict markers.
 - The V2 `account_key` column migration remains unchanged; V2.1 adds no schema migration and does not backfill or modify historical rows.
