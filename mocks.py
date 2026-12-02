@@ -31,7 +31,7 @@ def pm(theme, issues):
 
 def review(prd):
     s = json.dumps(prd, ensure_ascii=False).lower(); issues = []
-    if not prd.get("edge_cases"): issues.append(dict(severity="major", category="edge_case", location="edge_cases", problem="Uç durumlar boş.", suggestion="Boş veri, büyük veri, oturum bitişi ekle."))
-    if "hızlı" in s: issues.append(dict(severity="major", category="ambiguity", location="goals[1]", problem="'hızlı' ölçülemez.", suggestion="Sayısal hedef ver."))
-    if not prd.get("dependencies"): issues.append(dict(severity="minor", category="dependency", location="dependencies", problem="Bağımlılık yok.", suggestion="Context'teki servisleri kontrol et."))
+    if not prd.get("edge_cases"): issues.append(dict(issue_id="LLM.EDGE_CASES_EMPTY", severity="major", category="edge_case", location="edge_cases", problem="Uç durumlar boş.", suggestion="Boş veri, büyük veri, oturum bitişi ekle."))
+    if "hızlı" in s: issues.append(dict(issue_id="LLM.AMBIGUOUS_GOAL", severity="major", category="ambiguity", location="goals[1]", problem="'hızlı' ölçülemez.", suggestion="Sayısal hedef ver."))
+    if not prd.get("dependencies"): issues.append(dict(issue_id="LLM.DEPENDENCIES_EMPTY", severity="minor", category="dependency", location="dependencies", problem="Bağımlılık yok.", suggestion="Context'teki servisleri kontrol et."))
     return {"score": 9 - 2 * len(issues), "issues": issues}

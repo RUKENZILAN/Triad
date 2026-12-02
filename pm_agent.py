@@ -12,11 +12,44 @@ Revizyon modunda: verilen eleştiri bulgularının HEPSİNİ gider, gereksiz yen
 Şema: {"title","problem","goals":[],"non_goals":[],"user_stories":[{"as","want","so_that","acceptance_criteria":[]}],
 "requirements":[],"dependencies":[],"risks":[],"edge_cases":[],"success_metrics":[],"open_questions":[]}"""
 
+LIST_FIELDS = ("goals", "non_goals", "user_stories", "requirements", "dependencies",
+               "risks", "edge_cases", "success_metrics", "open_questions")
+
+def _validate_prd(prd):
+    if not isinstance(prd, dict):
+        raise ValueError("PM response must be a PRD object.")
+    for field in ("title", "problem"):
+        if not isinstance(prd.get(field), str) or not prd[field].strip():
+            raise ValueError(f"PM response is missing a valid {field}.")
+    for field in LIST_FIELDS:
+        if not isinstance(prd.get(field), list):
+            raise ValueError(f"PM response field {field} must be a list.")
+    for i, story in enumerate(prd["user_stories"]):
+        if not isinstance(story, dict):
+            raise ValueError(f"PM user story {i} must be an object.")
+        for field in ("as", "want", "so_that"):
+            if not isinstance(story.get(field), str) or not story[field].strip():
+                raise ValueError(f"PM user story {i} is missing a valid {field}.")
+        criteria = story.get("acceptance_criteria")
+        if not isinstance(criteria, list) or not all(
+            isinstance(criterion, str) and criterion.strip() for criterion in criteria
+        ):
+            raise ValueError(f"PM user story {i} acceptance_criteria must be a list of non-empty strings.")
+    for field in LIST_FIELDS:
+        if field == "user_stories":
+            continue
+        if not all(isinstance(item, str) and item.strip() for item in prd[field]):
+            raise ValueError(f"PM response field {field} must contain non-empty strings.")
+    return prd
+
 def write(theme, evidence, prior=None, issues=None):
-    if llm.MOCK: return mocks.pm(theme, issues)
-    user = dict(sorun=theme, kanitlar=evidence, baglam=load_context())
-    if prior: user.update(onceki_prd=prior, eleştiri_bulguları=issues)
-    return llm.call_json(SYS, json.dumps(user, ensure_ascii=False), max_tokens=6000, role="pm")
+    if llm.MOCK:
+        result = mocks.pm(theme, issues)
+    else:
+        user = dict(sorun=theme, kanitlar=evidence, baglam=load_context())
+        if prior: user.update(onceki_prd=prior, eleştiri_bulguları=issues)
+        result = llm.call_json(SYS, json.dumps(user, ensure_ascii=False), max_tokens=6000, role="pm")
+    return _validate_prd(result)
 
 def render(p):
     L = lambda xs: "\n".join(f"- {x}" for x in xs) or "- (yok)"
