@@ -2,7 +2,9 @@
 import json, re, llm, mocks, pm_agent
 
 REQUIRED_LISTS = ("goals", "non_goals", "user_stories", "requirements", "dependencies", "risks", "edge_cases", "success_metrics", "open_questions")
-METRIC_RE = re.compile(r"(baseline|from\s+\d|\d+(?:\.\d+)?\s*(%|seconds?|secs?|minutes?|hours?|ms|days?|tickets?|users?|rows?|records?|saniye|dakika|satır|kayıt|kullanıcı))", re.I)
+METRIC_RE = re.compile(r"(from\s+\d|%\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(%|seconds?|secs?|minutes?|hours?|ms|days?|gün\w*|tickets?|users?|rows?|records?|saniye|dakika|satır|kayıt|kullanıcı))", re.I)
+BASELINE_RE = re.compile(r"\b(?:baseline|from)\b", re.I)
+TARGET_RE = re.compile(r"\b(?:target|to|within|below|above|increase|reduce)\b", re.I)
 GWT_RE = re.compile(r"given\b.+when\b.+then\b", re.I | re.S)
 SYS = """Review the PRD for edge cases, dependencies, ambiguity, testability, completeness, measurable outcomes and consistency with product context. Do not invent findings. Return JSON {\"score\":0-10,\"issues\":[{\"severity\":\"blocker|major|minor\",\"category\":str,\"location\":str,\"problem\":str,\"suggestion\":str}]}"""
 
@@ -28,9 +30,8 @@ def deterministic_issues(prd):
             if not METRIC_RE.search(text) and not any(term in text.lower() for term in ("kimlik doğrulaması", "erişemez", "yetkisiz", "gösterilir", "engellenir")):
                 issues.append(_issue("major","testability",loc,"Acceptance criterion has no measurable threshold or quantity.","Add a measurable threshold and test conditions where relevant."))
     for i,metric in enumerate(prd.get("success_metrics") or []):
-        value=str(metric).lower()
-        has_target=any(w in value for w in ("target","baseline","from","to","within","below","above","increase","reduce"))
-        if not METRIC_RE.search(value) or not has_target:
+        value=str(metric)
+        if not METRIC_RE.search(value) or not BASELINE_RE.search(value) or not TARGET_RE.search(value):
             issues.append(_issue("major","testability",f"success_metrics[{i}]","Success metric lacks a measurable baseline and target.","Define metric, baseline, target, measurement window and data source."))
     return issues
 
