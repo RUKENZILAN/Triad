@@ -1,0 +1,10 @@
+{"source": "zendesk", "ext_id": "s0", "created_at": "2026-12-02T12:46:45.565683", "text": "CSV export indirince dosya bozuk geliyor, toplantıya yetişemedim", "segment": "enterprise", "arr": 48000}
+{"source": "zendesk", "ext_id": "s1", "created_at": "2026-12-01T12:46:45.565683", "text": "Export csv boş dosya veriyor büyük raporlarda", "segment": "enterprise", "arr": 120000}
+{"source": "intercom", "ext_id": "s2", "created_at": "2026-11-30T12:46:45.565683", "text": "CSV dışa aktarma hep hata veriyor", "segment": "smb", "arr": 9000}
+{"source": "appstore", "ext_id": "s3", "created_at": "2026-11-29T12:46:45.565683", "text": "Export özelliği çalışmıyor, csv açılmıyor", "segment": "consumer", "arr": 0}
+{"source": "zendesk", "ext_id": "s4", "created_at": "2026-11-28T12:46:45.565683", "text": "Login olamıyorum, şifre sıfırlama maili gelmiyor", "segment": "smb", "arr": 6000}
+{"source": "appstore", "ext_id": "s5", "created_at": "2026-12-02T12:46:45.565683", "text": "Giriş yapamıyorum sürekli çıkış yapıyor", "segment": "consumer", "arr": 0}
+{"source": "intercom", "ext_id": "s6", "created_at": "2026-12-01T12:46:45.565683", "text": "Dashboard çok yavaş yükleniyor, 20 saniye sürüyor", "segment": "enterprise", "arr": 75000}
+{"source": "appstore", "ext_id": "s7", "created_at": "2026-11-30T12:46:45.565683", "text": "Uygulama çok yavaş, loading ekranında kalıyor", "segment": "consumer", "arr": 0}
+{"source": "notes", "ext_id": "s8", "created_at": "2026-11-29T12:46:45.565683", "text": "Müşteri görüşmesi: raporları dışa aktarırken csv bozuluyor, Excel'de açılmıyor", "segment": "enterprise", "arr": 90000}
+{"source": "zendesk", "ext_id": "s9", "created_at": "2026-11-28T12:46:45.565683", "text": "Karanlık mod olsa güzel olurdu bence", "segment": "consumer", "arr": 0}
