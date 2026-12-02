@@ -118,8 +118,10 @@ def _accounts():
     }
 
 def enrich(email: str | None = None, source: str | None = None,
-           external_id: str | None = None, account_id: str | None = None):
-    registry = _accounts()
+           external_id: str | None = None, account_id: str | None = None,
+           registry: dict | None = None):
+    if registry is None:
+        registry = _accounts()
     canonical = str(account_id).strip() if account_id is not None else ""
     source_key = str(source).strip().lower() if source is not None else ""
     external_key = str(external_id).strip() if external_id is not None else ""
@@ -135,7 +137,7 @@ def enrich(email: str | None = None, source: str | None = None,
     return account["segment"], account["arr"], resolved
 
 # ---- Konnektörler (her biri: list[dict] döner) ----
-def zendesk(since_epoch: int):
+def zendesk(since_epoch: int, registry: dict | None = None):
     import requests
     base, auth = os.environ["ZENDESK_URL"], (os.environ["ZENDESK_EMAIL"] + "/token", os.environ["ZENDESK_TOKEN"])
     r = requests.get(f"{base}/api/v2/incremental/tickets.json",
@@ -146,11 +148,11 @@ def zendesk(since_epoch: int):
         requester = users.get(t.get("requester_id")) or {}
         external_id = requester.get("organization_id")
         seg, arr, account = enrich(requester.get("email"), source="zendesk",
-                                   external_id=external_id)
+                                   external_id=external_id, registry=registry)
         yield dict(source="zendesk", ext_id=str(t["id"]), created_at=t["created_at"],
                    text=f'{t.get("subject","")}. {t.get("description","")}', segment=seg, arr=arr, account_key=account)
 
-def intercom(since_epoch: int):
+def intercom(since_epoch: int, registry: dict | None = None):
     import requests
     h = {"Authorization": f"Bearer {os.environ['INTERCOM_TOKEN']}", "Accept": "application/json"}
     r = requests.get("https://api.intercom.io/conversations", headers=h, timeout=30); r.raise_for_status()
@@ -163,12 +165,12 @@ def intercom(since_epoch: int):
         if company_id is None and isinstance(company, dict):
             company_id = company.get("id")
         seg, arr, account = enrich(author.get("email"), source="intercom",
-                                   external_id=company_id)
+                                   external_id=company_id, registry=registry)
         yield dict(source="intercom", ext_id=str(c["id"]),
                    created_at=dt.datetime.utcfromtimestamp(c["created_at"]).isoformat() + "Z",
                    text=f'{src.get("subject","")}. {src.get("body","")}', segment=seg, arr=arr, account_key=account)
 
-def appstore(since_epoch: int):
+def appstore(since_epoch: int, registry: dict | None = None):
     import requests
     app, cc = os.environ["APPSTORE_APP_ID"], os.getenv("APPSTORE_COUNTRY", "us")
     url = f"https://itunes.apple.com/{cc}/rss/customerreviews/id={app}/sortby=mostrecent/json"
@@ -176,17 +178,17 @@ def appstore(since_epoch: int):
         yield dict(source="appstore", ext_id=e["id"]["label"], created_at=e["updated"]["label"],
                    text=f'{e["title"]["label"]}. {e["content"]["label"]}', segment="consumer", arr=0.0, account_key=None)
 
-def notes(_):
+def notes(_, registry: dict | None = None):
     """data/notes/*.md — başlık satırı: '# 2026-11-28 | email@firma.com'"""
     for f in glob.glob("data/notes/*.md"):
         raw = open(f, encoding="utf-8").read()
         head, _, body = raw.partition("\n")
         date, _, email = [x.strip() for x in head.lstrip("# ").partition("|")]
-        seg, arr, account = enrich(email)
+        seg, arr, account = enrich(email, registry=registry)
         yield dict(source="notes", ext_id=os.path.basename(f), created_at=date + "T00:00:00Z",
                    text=body, segment=seg, arr=arr, account_key=account)
 
-def sample(_):
+def sample(_, registry: dict | None = None):
     with open("data/sample_feedback.jsonl", encoding="utf-8") as f:
         for l in f:
             record = json.loads(l)
@@ -195,6 +197,7 @@ def sample(_):
                 source=record.get("source"),
                 external_id=record.get("external_id"),
                 account_id=record.get("account_id"),
+                registry=registry,
             )
             record.update(segment=seg, arr=arr, account_key=account)
             yield record
@@ -202,12 +205,12 @@ def sample(_):
 CONNECTORS = {"zendesk": zendesk, "intercom": intercom, "appstore": appstore, "notes": notes}
 
 def run(sources=None, days=1):
-    _accounts()
+    registry = _accounts()
     since = int((dt.datetime.utcnow() - dt.timedelta(days=days)).timestamp())
     c, added = db.conn(), 0
     for name in (sources or CONNECTORS):
         try:
-            for r in CONNECTORS.get(name, sample)(since):
+            for r in CONNECTORS.get(name, sample)(since, registry=registry):
                 txt = clean(r["text"])
                 if len(txt) < 15: continue
                 cur = c.execute("INSERT OR IGNORE INTO feedback(source,ext_id,created_at,text,segment,arr,account_key) VALUES(?,?,?,?,?,?,?)",
