@@ -1,0 +1,5 @@
+# Katman 0: her gün 06:00 (LLM yok)
+0 6 * * *  cd /opt/discovery-agent && python pipeline.py ingest --sources zendesk intercom appstore notes
+# Ajan 1: Pazartesi 08:00 haftalık rapor
+0 8 * * 1  cd /opt/discovery-agent && python pipeline.py report
+# Ajan 2+3: ELLE tetiklenir (insan onay kapısı): python pipeline.py spec --theme <theme_key>
