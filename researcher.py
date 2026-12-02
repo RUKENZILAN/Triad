@@ -24,19 +24,30 @@ def tag_new(c):
     c.commit()
 
 def score(c, days=None):
-    """Deterministik etki puanı = Σ segment_ağırlığı × (1 + min(ARR,100k)/10k)"""
+    """Count account ARR once per theme; keep feedback volume as a separate signal."""
     cutoff = (dt.datetime.utcnow() - dt.timedelta(days=days or config.WINDOW_DAYS)).isoformat()
-    agg = collections.defaultdict(lambda: dict(count=0, impact=0.0, segments=collections.Counter(), sources=collections.Counter()))
-    for r in c.execute("SELECT theme_key,segment,arr,source FROM feedback WHERE created_at>=? AND theme_key IS NOT NULL AND theme_key!='uncategorized'", (cutoff,)):
-        a = agg[r["theme_key"]]; a["count"] += 1
-        a["impact"] += config.SEGMENT_WEIGHTS.get(r["segment"], 1.0) * (1 + min(r["arr"], 100000) / 10000)
-        a["segments"][r["segment"]] += 1; a["sources"][r["source"]] += 1
+    rows = c.execute("SELECT theme_key,segment,arr,source,account_key FROM feedback WHERE created_at>=? AND theme_key IS NOT NULL AND theme_key!='uncategorized'", (cutoff,)).fetchall()
+    agg = collections.defaultdict(lambda: {"count": 0, "accounts": {}, "unknown_arr": 0.0, "segments": collections.Counter(), "sources": collections.Counter()})
+    for r in rows:
+        x = agg[r["theme_key"]]; x["count"] += 1
+        x["segments"][r["segment"]] += 1; x["sources"][r["source"]] += 1
+        weight = config.SEGMENT_WEIGHTS.get(r["segment"], 1.0)
+        arr = max(0.0, min(float(r["arr"] or 0), config.ARR_CAP))
+        account = r["account_key"] if "account_key" in r.keys() else None
+        if account:
+            old = x["accounts"].get(account)
+            if old is None or arr > old[0]: x["accounts"][account] = (arr, weight)
+        else:
+            # No stable account ID: use max exposure, never sum potentially duplicated tickets.
+            x["unknown_arr"] = max(x["unknown_arr"], weight * (1 + arr / config.ARR_UNIT))
     out = []
-    for k, a in agg.items():
-        t = c.execute("SELECT title,root_cause FROM themes WHERE theme_key=?", (k,)).fetchone()
-        out.append(dict(theme_key=k, title=t["title"], root_cause=t["root_cause"], count=a["count"],
-                        impact=round(a["impact"], 1), segments=dict(a["segments"]), sources=dict(a["sources"])))
-    return sorted(out, key=lambda x: -x["impact"])
+    for key, x in agg.items():
+        t = c.execute("SELECT title,root_cause FROM themes WHERE theme_key=?", (key,)).fetchone()
+        impact = sum(w * (1 + arr / config.ARR_UNIT) for arr, w in x["accounts"].values()) + x["unknown_arr"]
+        out.append(dict(theme_key=key,title=t["title"],root_cause=t["root_cause"],count=x["count"],
+                        unique_accounts=len(x["accounts"]),impact=round(impact,1),
+                        segments=dict(x["segments"]),sources=dict(x["sources"])))
+    return sorted(out,key=lambda x:(-x["impact"],-x["count"],x["theme_key"]))
 
 def evidence(c, theme_key, n=5):
     return [dict(r) for r in c.execute(

@@ -15,17 +15,20 @@ def report(top):
     return {"summary": "(mock) Bu hafta öne çıkan 3 sorun.",
             "items": [dict(theme_key=t["theme_key"], insight="(mock) içgörü", recommended_next_step="(mock) sonraki adım") for t in top]}
 def pm(theme, issues):
-    prd = {"title": f"{theme['title']} İyileştirmesi", "problem": "Kullanıcılar bu akışta sürekli hata yaşıyor.",
-           "goals": ["Şikayet hacmini düşürmek", "Akışı hızlı hale getirmek"], "non_goals": ["Tam yeniden tasarım"],
-           "user_stories": [{"as": "bir yönetici", "want": "raporu sorunsuz indirmek", "so_that": "toplantıya hazırlanayım",
-                             "acceptance_criteria": ["Given geçerli oturum, When indir'e basılır, Then dosya 10 sn içinde iner"]}],
-           "requirements": ["Mevcut export servisi yeniden kullanılacak"], "dependencies": [], "risks": [],
-           "edge_cases": [], "success_metrics": ["Konuyla ilgili bilet sayısı"], "open_questions": []}
-    if issues:  # revizyon: eleştirmenin bulgularını gider
-        prd["goals"][1] = "P95 yanıt süresini 3 sn altına indirmek"
-        prd["edge_cases"] = ["Boş veri seti", "10 milyon+ satır", "Oturum export sırasında sona ererse"]
-        prd["dependencies"] = ["Export servisi (architecture.md §2) — kuyruk kapasitesi"]
-    return prd
+    return {"title": f"{theme['title']} İyileştirmesi",
+      "problem": "CSV dışa aktarma bazı raporlarda bozuk veya boş dosya üretiyor.",
+      "goals": ["CSV dışa aktarma hatalarını 30 gün içinde başlangıç seviyesine göre %50 azaltmak"],
+      "non_goals": ["Raporlama deneyimini baştan tasarlamak"],
+      "user_stories": [{"as":"bir yönetici","want":"raporu CSV olarak indirmek","so_that":"verileri toplantıda kullanabileyim",
+        "acceptance_criteria":["Given 100.000 satırdan küçük geçerli bir rapor, When kullanıcı CSV dışa aktarmayı başlatır, Then dosya 10 saniye içinde indirilebilir ve tüm satırları içerir.",
+        "Given dışa aktarma sürerken oturum süresi dolarsa, When iş tamamlanır, Then kullanıcı yeniden kimlik doğrulaması yapmadan dosyaya erişemez."]}],
+      "requirements":["CSV çıktısı UTF-8 kodlamalı olmalı","Uzun işlemler mevcut asenkron kuyruk üzerinden çalışmalı"],
+      "dependencies":["Export servisi","SQS kuyruğu","S3 dosya depolama","OAuth2 kimlik doğrulaması"],
+      "risks":["Büyük raporlar kuyruk kapasitesini aşabilir"],
+      "edge_cases":["Boş veri seti","100.000 satırı aşan rapor","Oturumun işlem sırasında sona ermesi"],
+      "success_metrics":["Baseline: son 30 gündeki CSV dışa aktarma hata sayısı; target: sonraki 30 günde %50 azalma; source: destek kayıtları ve export telemetrisi"],
+      "open_questions":["100.000 satır üzerindeki raporlar için ürün davranışı onaylanmalı"]}
+
 def review(prd):
     s = json.dumps(prd, ensure_ascii=False).lower(); issues = []
     if not prd.get("edge_cases"): issues.append(dict(severity="major", category="edge_case", location="edge_cases", problem="Uç durumlar boş.", suggestion="Boş veri, büyük veri, oturum bitişi ekle."))
